@@ -14,7 +14,7 @@ services:
       DATABASE_USER: ${POSTGRES_USER}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       DATABASE_NAME: ${POSTGRES_DB}
-      APACHE_DOCUMENT_ROOT: /var/www/html/src # Así Apache busca index.php en src/
+      
     networks:
       - tienda-network
 

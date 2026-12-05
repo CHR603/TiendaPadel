@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --fix-missing \
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 # Configura el document root
-ENV APACHE_DOCUMENT_ROOT /var/www/html/src
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 
 # Cambia el document root del servidor Apache
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf

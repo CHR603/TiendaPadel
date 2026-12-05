@@ -18,18 +18,17 @@ class Config
     private string $postgresPort;
     private PDO $db;                  // Aquí se guarda la conexión PDO
 
-    // CAMBIO: antes '/var/www/html/public/'. Aquí está mi .env (raíz del proyecto, sin public/)
-    private string $rootPath = '/var/www/html/';
-
-    // CAMBIO: antes '/var/www/html/public/uploads/'. Mis imágenes van en src/uploads/
-    private string $uploadPath = '/var/www/html/src/uploads/';
-
-    private string $uploadUrl = 'http://localhost:8080/uploads/'; // URL pública de las imágenes
+    private string $rootPath;    // Raíz del proyecto (donde están .env y composer.json)
+    private string $uploadPath;  // Carpeta public/uploads/ (ruta en el servidor)
+    private string $uploadUrl = 'http://localhost:8080/uploads/';
 
     // Constructor privado: impide hacer new Config() desde fuera
     private function __construct()
     {
 
+        // dirname(__DIR__, 2) sube dos carpetas desde src/config/: la raíz del proyecto
+        $this->rootPath = dirname(__DIR__, 2) . '/';
+        $this->uploadPath = $this->rootPath . 'public/uploads/';
         // Carga el archivo .env que está en rootPath
         $dotenv = Dotenv::createImmutable($this->rootPath);
         $dotenv->load();
