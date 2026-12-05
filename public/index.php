@@ -11,12 +11,7 @@ use services\SessionService;
 // La sesión debe ir antes de cualquier HTML: header.php escribe la página
 $session = SessionService::getInstance();
 
-// Para ver la web hay que haber iniciado sesión: si no, se va al login.
-// Debe ir antes de cualquier HTML, y exit corta la ejecución
-if (!$session->isLoggedIn()) {
-    header('Location: login.php');
-    exit;
-}
+
 
 // ---------- LÓGICA: leer los productos ----------
 // Texto del buscador. Viene por la URL (?search=...) porque el formulario usa GET.
@@ -41,7 +36,11 @@ try {
 // htmlspecialchars se usa con todo lo que viene del usuario o de la base de datos (evita XSS)
 
 // Mensaje de bienvenida con el nombre de la sesión ("Invitado" si no hay sesión)
-$bienvenida = 'Bienvenido, ' . htmlspecialchars($session->getUsername());
+$nombreUsuario = $session->isLoggedIn()
+    ? $session->getUsername()
+    : 'Invitado';
+
+$bienvenida = 'Bienvenido, ' . htmlspecialchars($nombreUsuario);
 
 // Texto del buscador ya protegido, para volver a mostrarlo dentro del campo
 $busqueda = htmlspecialchars($search);
