@@ -1,5 +1,7 @@
 <?php
 
+// 1. DEPENDENCIAS (paso 1)
+
 // Cargamos Composer para utilizar las clases del proyecto
 require_once __DIR__ . '/../../vendor/autoload.php';
 
@@ -15,11 +17,22 @@ use models\User;
 use services\ProductosService;
 use services\UsersService;
 
+
+// 2. CABECERA JSON (paso 2)
+
 // Indicamos que las respuestas serán en formato JSON
 header('Content-Type: application/json; charset=utf-8');
 
 
+// 3. FUNCIONES AUXILIARES
+
+// 3.1 responder() (paso 3)
+
 // Función para enviar una respuesta JSON
+// @return never indica al analizador que la función siempre termina la ejecución y nunca devuelve el control.
+/**
+ * @return never
+ */
 function responder(int $codigo, $datos = null): void
 {
     // Indicamos el código HTTP (200, 404, 500...)
@@ -35,12 +48,14 @@ function responder(int $codigo, $datos = null): void
         );
     }
 
-    // Terminamos el programa para no ejecutar más código
+    // Terminamos el programa
     exit;
 }
 
 
-// Convierte un producto en un array para poder enviarlo como JSON
+// 3.2 productoToArray() (paso 4)
+
+// Convierte un producto en un array para enviarlo como JSON
 function productoToArray(Producto $p): array
 {
     return [
@@ -58,6 +73,55 @@ function productoToArray(Producto $p): array
         'updated_at'       => $p->updatedAt,
     ];
 }
+
+
+
+ // 3.3 autenticar() (paso 7) - Error 401
+
+// Comprueba las credenciales del usuario mediante HTTP Basic
+function autenticar(UsersService $usersService): User
+{
+    // Recogemos el usuario y la contraseña enviados por el cliente
+    $usuario  = $_SERVER['PHP_AUTH_USER'] ?? null;
+    $password = $_SERVER['PHP_AUTH_PW'] ?? null;
+
+    // Si faltan las credenciales, solicitamos autenticación
+    if ($usuario === null || $password === null) {
+        header('WWW-Authenticate: Basic realm="API Productos"');
+        responder(401, ['error' => 'Debes autenticarte']);
+    }
+
+    try {
+        // Comprobamos si el usuario y la contraseña son correctos
+        return $usersService->authenticate($usuario, $password);
+
+    } catch (Exception $e) {
+
+        // Si son incorrectos, devolvemos un error 401
+        header('WWW-Authenticate: Basic realm="API Productos"');
+        responder(401, ['error' => 'Usuario o contraseña incorrectos']);
+    }
+}
+
+
+// 3.4 exigirAdmin() (paso 8) - Error 403
+
+// Comprueba que el usuario tenga permisos de administrador
+function exigirAdmin(User $usuario): void
+{
+    // Comprobamos si el usuario tiene el rol ADMIN
+    if (!in_array('ADMIN', $usuario->roles)) {
+        responder(403, ['error' => 'No tienes permisos de administrador']);
+    }
+}
+
+// 3.5 leerJson() (paso 10) - Pendiente
+// 3.6 validarProducto() (paso 11) - Pendiente
+
+
+// 4. PROGRAMA PRINCIPAL
+
+// 4.1 Servicios, método e id (paso 5)
 
 // Creamos los servicios para trabajar con productos y usuarios
 try {
@@ -86,6 +150,8 @@ if ($id === false) {
 }
 
 
+// 4.2 ENRUTADOR: switch ($metodo) (paso 6)
+
 try {
 
     // Comprobamos qué método HTTP ha recibido la API
@@ -95,6 +161,8 @@ try {
 
             // Si recibimos un id, buscamos un producto concreto
             if ($id !== null) {
+                // Comprobamos que el usuario esté autenticado
+                autenticar($usersService);
 
                 // Buscamos el producto por su id
                 $producto = $productosService->findById($id);
@@ -129,6 +197,8 @@ try {
     }
 
 } catch (Throwable $e) {
-    // Nunca enseñamos el error interno al cliente (seguridad)
+
+    // Nunca enseñamos el error interno al cliente
     responder(500, ['error' => 'Error interno del servidor']);
 }
+
