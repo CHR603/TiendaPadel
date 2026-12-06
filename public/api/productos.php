@@ -115,8 +115,78 @@ function exigirAdmin(User $usuario): void
     }
 }
 
-// 3.5 leerJson() (paso 10) - Pendiente
-// 3.6 validarProducto() (paso 11) - Pendiente
+// 3.5 leerJson() (paso 10)
+
+// Lee el cuerpo de la petición y lo convierte de JSON a array PHP
+function leerJson(): array
+{
+    // Obtenemos el contenido que envía el cliente en la petición HTTP
+    $contenido = file_get_contents('php://input');
+
+    // Convertimos el JSON recibido en un array asociativo
+    $datos = json_decode($contenido, true);
+
+    // Comprobamos si el JSON tiene un formato válido
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        responder(400, ['error' => 'El cuerpo de la petición no contiene un JSON válido']);
+    }
+
+    // Comprobamos que el resultado sea un array
+    if (!is_array($datos)) {
+        responder(400, ['error' => 'El cuerpo JSON debe ser un objeto']);
+    }
+
+    // Devolvemos los datos convertidos en array
+    return $datos;
+}
+
+
+
+ // 3.6 validarProducto() (paso 11)
+
+// Comprueba que los datos recibidos del producto sean correctos
+// Devuelve un array con los errores encontrados
+function validarProducto(array $d): array
+{
+    // Inicializamos el array de errores
+    $errores = [];
+
+    // Comprobamos que la marca sea un texto y no esté vacía
+    if (!is_string($d['marca'] ?? null) || trim($d['marca']) === '') {
+        $errores['marca'] = 'La marca es obligatoria';
+    }
+
+    // Comprobamos que el modelo sea un texto y no esté vacío
+    if (!is_string($d['modelo'] ?? null) || trim($d['modelo']) === '') {
+        $errores['modelo'] = 'El modelo es obligatorio';
+    }
+
+    // Si existe descripción, comprobamos que sea un texto
+    if (isset($d['descripcion']) && !is_string($d['descripcion'])) {
+        $errores['descripcion'] = 'La descripción debe ser un texto';
+    }
+
+    // Comprobamos que el precio sea numérico y no negativo
+    if (!isset($d['precio']) || !is_numeric($d['precio']) || $d['precio'] < 0) {
+        $errores['precio'] = 'El precio debe ser un número mayor o igual que 0';
+    }
+
+    // Comprobamos que el stock sea un entero y no negativo
+    if (!isset($d['stock']) || is_array($d['stock'])
+        || filter_var($d['stock'], FILTER_VALIDATE_INT) === false || $d['stock'] < 0) {
+        $errores['stock'] = 'El stock debe ser un número entero mayor o igual que 0';
+    }
+
+    // La categoría es opcional, pero si viene debe tener formato UUID
+    if (!empty($d['categoria_id']) && (!is_string($d['categoria_id'])
+        || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $d['categoria_id']))) {
+        $errores['categoria_id'] = 'La categoría debe ser un UUID válido';
+    }
+
+    // Devolvemos todos los errores encontrados
+    return $errores;
+}
+
 
 
 // 4. PROGRAMA PRINCIPAL
@@ -186,6 +256,121 @@ try {
             responder(200, array_map('productoToArray', $productos));
 
             break;
+        
+        
+        case 'POST':
+
+            // Primero comprobamos quién eres y después si eres ADMIN
+            exigirAdmin(autenticar($usersService));
+
+            // Leemos y validamos el JSON recibido
+            $datos   = leerJson();
+            $errores = validarProducto($datos);
+
+            // Si hay errores, devolvemos un 422
+            if ($errores) {
+                responder(422, [
+                    'error' => 'Datos no válidos',
+                    'detalles' => $errores
+                ]);
+            }
+
+            // Creamos un producto vacío
+            $producto = new Producto();
+
+            // Rellenamos sus propiedades con los datos recibidos
+            $producto->marca       = trim($datos['marca']);
+            $producto->modelo      = trim($datos['modelo']);
+            $producto->descripcion = trim($datos['descripcion'] ?? '');
+            $producto->precio      = (float) $datos['precio'];
+            $producto->stock       = (int) $datos['stock'];
+            $producto->categoriaId = $datos['categoria_id'] ?? null;
+
+            // Guardamos el producto en la base de datos
+            $productosService->save($producto);
+
+            // Recuperamos el id asignado por la base de datos
+            $nuevoId = (int) $config->db->lastInsertId();
+
+            // Indicamos dónde se encuentra el nuevo producto
+            header("Location: productos.php?id=$nuevoId");
+
+            // Devolvemos el producto creado con código 201
+            responder(201, productoToArray($productosService->findById($nuevoId)));
+
+            break;
+        
+        case 'PUT':
+
+            // Comprobamos que el usuario esté autenticado y sea ADMIN
+            exigirAdmin(autenticar($usersService));
+
+            // Comprobamos que se haya indicado un id
+            if ($id === null) {
+                responder(400, ['error' => 'Falta el id del producto (?id=)']);
+            }
+
+            // Buscamos el producto que queremos modificar
+            $producto = $productosService->findById($id);
+
+            // Si no existe, devolvemos un error 404
+            if (!$producto) {
+                responder(404, ['error' => "No existe el producto con id $id"]);
+            }
+
+            // Leemos los datos JSON recibidos
+            $datos = leerJson();
+
+            // Validamos los datos del producto
+            $errores = validarProducto($datos);
+
+            // Si hay errores, devolvemos un 422
+            if ($errores) {
+                responder(422, [
+                    'error' => 'Datos no válidos',
+                    'detalles' => $errores
+                ]);
+            }
+
+            // Actualizamos las propiedades del producto
+            $producto->marca       = trim($datos['marca']);
+            $producto->modelo      = trim($datos['modelo']);
+            $producto->descripcion = trim($datos['descripcion'] ?? '');
+            $producto->precio      = (float) $datos['precio'];
+            $producto->stock       = (int) $datos['stock'];
+            $producto->categoriaId = $datos['categoria_id'] ?? $producto->categoriaId;
+
+            // Guardamos los cambios en la base de datos
+            $productosService->update($producto);
+
+            // Volvemos a leer el producto actualizado y lo devolvemos
+            responder(200, productoToArray($productosService->findById($id)));
+
+            break;
+        
+        case 'DELETE':
+
+            // Comprobamos que el usuario esté autenticado y sea ADMIN
+            exigirAdmin(autenticar($usersService));
+
+            // Comprobamos que se haya indicado un id
+            if ($id === null) {
+                responder(400, ['error' => 'Falta el id del producto (?id=)']);
+            }
+
+            // Comprobamos que el producto exista
+            if (!$productosService->findById($id)) {
+                responder(404, ['error' => "No existe el producto con id $id"]);
+            }
+
+            // Eliminamos el producto de la base de datos
+            $productosService->deleteById($id);
+
+            // Devolvemos 204: operación correcta, sin contenido
+            responder(204);
+
+            break;
+
 
         default:
 

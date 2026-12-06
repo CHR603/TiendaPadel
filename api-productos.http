@@ -8,7 +8,7 @@
 #####################################################################
 
 @baseUrl = http://localhost:8080/api/productos.php
-@categoriaDeportes = d69cf3db-b77d-4181-b3cd-5ca8107fb6a9
+@categoriaDeportes = 19135792-b778-441f-8786-8a90d0c2d1a1
 
 #####################################################################
 #  1. LEER (GET)
@@ -17,19 +17,19 @@
 ### 01 Listar productos (invitado) -> 200
 GET {{baseUrl}}
 
-### 02 Buscar "nike" (invitado) -> 200
-GET {{baseUrl}}?buscar=nike
+### 02 Buscar "Nox" (invitado) -> 200
+GET {{baseUrl}}?buscar=Nox
 
 ### 03 Ver producto sin login -> 401
 GET {{baseUrl}}?id=2
 
 ### 04 Ver producto como USER -> 200
 GET {{baseUrl}}?id=2
-Authorization: Basic user:User1
+Authorization: Basic user:User1234
 
 ### 05 Producto inexistente -> 404
 GET {{baseUrl}}?id=9999
-Authorization: Basic user:User1
+Authorization: Basic user:User1234
 
 ### 06 Id no numérico -> 400
 GET {{baseUrl}}?id=abc
@@ -49,17 +49,17 @@ Authorization: Basic admin:Admin1
 Content-Type: application/json
 
 {
-    "marca": "Puma",
-    "modelo": "Speed",
-    "descripcion": "Zapatilla de running",
+    "marca": "Babolat",
+    "modelo": "Pista rápida",
+    "descripcion": "Zapatilla de Padel",
     "precio": 49.9,
-    "stock": 7,
+    "stock": 10,
     "categoria_id": "{{categoriaDeportes}}"
 }
 
 ### 09 Crear como USER -> 403
 POST {{baseUrl}}
-Authorization: Basic user:User1
+Authorization: Basic user:User1234
 Content-Type: application/json
 
 { "marca": "X", "modelo": "Y", "precio": 1, "stock": 1 }
@@ -89,7 +89,7 @@ esto no es JSON
 #####################################################################
 
 ### 13 Modificar como ADMIN -> 200
-PUT {{baseUrl}}?id={{nuevo.response.body.$.id}}
+PUT {{baseUrl}}?id=24
 Authorization: Basic admin:Admin1
 Content-Type: application/json
 
@@ -116,8 +116,8 @@ Content-Type: application/json
 {}
 
 ### 16 Modificar como USER -> 403
-PUT {{baseUrl}}?id={{nuevo.response.body.$.id}}
-Authorization: Basic user:User1
+PUT {{baseUrl}}?id=24
+Authorization: Basic user:User1234
 Content-Type: application/json
 
 {}
@@ -127,15 +127,15 @@ Content-Type: application/json
 #####################################################################
 
 ### 17 Eliminar como USER -> 403
-DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
-Authorization: Basic user:User1
+DELETE {{baseUrl}}?id=24
+Authorization: Basic user:User1234
 
 ### 18 Eliminar como ADMIN -> 204 (sin cuerpo)
-DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
+DELETE {{baseUrl}}?id=24
 Authorization: Basic admin:Admin1
 
 ### 19 Eliminar otra vez -> 404
-DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
+DELETE {{baseUrl}}?id=24
 Authorization: Basic admin:Admin1
 
 #####################################################################
@@ -147,16 +147,4 @@ OPTIONS {{baseUrl}}
 
 
 
-####################################
-#  PRUEBAS
-####################################
-### 21 Ver producto sin autenticación -> 401
-GET {{baseUrl}}?id=1
 
-### 22 Ver producto como USER -> 200
-GET {{baseUrl}}?id=1
-Authorization: Basic user:User1234
-
-### 23 Ver producto con contraseña incorrecta -> 401
-GET {{baseUrl}}?id=1
-Authorization: Basic user:mala
