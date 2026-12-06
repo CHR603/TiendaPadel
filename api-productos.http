@@ -89,7 +89,7 @@ esto no es JSON
 #####################################################################
 
 ### 13 Modificar como ADMIN -> 200
-PUT {{baseUrl}}?id=24
+PUT {{baseUrl}}?id={{nuevo.response.body.$.id}}
 Authorization: Basic admin:Admin1
 Content-Type: application/json
 
@@ -116,7 +116,7 @@ Content-Type: application/json
 {}
 
 ### 16 Modificar como USER -> 403
-PUT {{baseUrl}}?id=24
+PUT {{baseUrl}}?id={{nuevo.response.body.$.id}}
 Authorization: Basic user:User1234
 Content-Type: application/json
 
@@ -127,15 +127,15 @@ Content-Type: application/json
 #####################################################################
 
 ### 17 Eliminar como USER -> 403
-DELETE {{baseUrl}}?id=24
+DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
 Authorization: Basic user:User1234
 
 ### 18 Eliminar como ADMIN -> 204 (sin cuerpo)
-DELETE {{baseUrl}}?id=24
+DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
 Authorization: Basic admin:Admin1
 
 ### 19 Eliminar otra vez -> 404
-DELETE {{baseUrl}}?id=24
+DELETE {{baseUrl}}?id={{nuevo.response.body.$.id}}
 Authorization: Basic admin:Admin1
 
 #####################################################################
@@ -146,5 +146,56 @@ Authorization: Basic admin:Admin1
 OPTIONS {{baseUrl}}
 
 
+### 21 PATCH modificar solo el precio -> 200
+PATCH {{baseUrl}}?id={{nuevo.response.body.$.id}}
+Authorization: Basic admin:Admin1
+Content-Type: application/json
+
+{
+    "precio": 39.9
+}
+
+### 22 PATCH como USER -> 403
+PATCH {{baseUrl}}?id={{nuevo.response.body.$.id}}
+Authorization: Basic user:User1234
+Content-Type: application/json
+
+{
+    "precio": 35
+}
+
+### 23 PATCH con datos incorrectos -> 422
+PATCH {{baseUrl}}?id={{nuevo.response.body.$.id}}
+Authorization: Basic admin:Admin1
+Content-Type: application/json
+
+{
+    "precio": -10
+}
 
 
+### CATEGORÍAS
+
+### 24 Listar todas las categorías -> 200
+GET http://localhost:8080/api/categorias.php
+
+### 25 Buscar categoría DEPORTES -> 200
+GET http://localhost:8080/api/categorias.php?nombre=DEPORTES
+
+### 26 Buscar categoría inexistente -> 404
+GET http://localhost:8080/api/categorias.php?nombre=INEXISTENTE
+
+### 27 Método no permitido -> 405
+POST http://localhost:8080/api/categorias.php
+Content-Type: application/json
+
+{}
+
+
+### 28 URL bonita: ver producto 3 como USER -> 200
+GET http://localhost:8080/api/productos/3
+Authorization: Basic user:User1
+
+### 29 URL bonita: producto inexistente -> 404
+GET http://localhost:8080/api/productos/9999
+Authorization: Basic user:User1

@@ -1,0 +1,8 @@
+RewriteEngine On
+
+# Si existe un archivo o carpeta, no modificamos la petición
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# /api/productos/3 -> productos.php?id=3
+RewriteRule ^productos/([0-9]+)/?$ productos.php?id=$1 [QSA,L]

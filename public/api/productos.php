@@ -187,6 +187,89 @@ function validarProducto(array $d): array
     return $errores;
 }
 
+// AMPLIACIÓN UNO
+// Valida únicamente los campos que llegan en una petición PATCH
+function validarPatch(array $d): array
+{
+    $errores = [];
+
+    // Campos que se pueden modificar
+    $permitidos = [
+        'marca',
+        'modelo',
+        'descripcion',
+        'precio',
+        'stock',
+        'categoria_id'
+    ];
+
+    // Comprobamos que no se envíen campos desconocidos
+    foreach ($d as $campo => $valor) {
+        if (!in_array($campo, $permitidos, true)) {
+            $errores[$campo] = 'Este campo no se puede modificar';
+        }
+    }
+
+    // Marca: solo se valida si viene en el JSON
+    if (array_key_exists('marca', $d)) {
+        if (!is_string($d['marca']) || trim($d['marca']) === '') {
+            $errores['marca'] = 'La marca no puede estar vacía';
+        }
+    }
+
+    // Modelo
+    if (array_key_exists('modelo', $d)) {
+        if (!is_string($d['modelo']) || trim($d['modelo']) === '') {
+            $errores['modelo'] = 'El modelo no puede estar vacío';
+        }
+    }
+
+    // Descripción
+    if (array_key_exists('descripcion', $d)) {
+        if (!is_string($d['descripcion'])) {
+            $errores['descripcion'] = 'La descripción debe ser un texto';
+        }
+    }
+
+    // Precio
+    if (array_key_exists('precio', $d)) {
+        if (!is_numeric($d['precio']) || $d['precio'] < 0) {
+            $errores['precio'] = 'El precio debe ser mayor o igual que 0';
+        }
+    }
+
+    // Stock
+    if (array_key_exists('stock', $d)) {
+        if (
+            is_array($d['stock']) ||
+            filter_var($d['stock'], FILTER_VALIDATE_INT) === false ||
+            $d['stock'] < 0
+        ) {
+            $errores['stock'] = 'El stock debe ser un entero mayor o igual que 0';
+        }
+    }
+
+    // Categoría
+    if (array_key_exists('categoria_id', $d)) {
+        if (
+            $d['categoria_id'] !== null &&
+            $d['categoria_id'] !== '' &&
+            (
+                !is_string($d['categoria_id']) ||
+                !preg_match(
+                    '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i',
+                    $d['categoria_id']
+                )
+            )
+        ) {
+            $errores['categoria_id'] = 'La categoría debe ser un UUID válido';
+        }
+    }
+
+    return $errores;
+}
+
+
 
 
 // 4. PROGRAMA PRINCIPAL
@@ -347,26 +430,107 @@ try {
             responder(200, productoToArray($productosService->findById($id)));
 
             break;
-        
-        case 'DELETE':
 
-            // Comprobamos que el usuario esté autenticado y sea ADMIN
+        case 'PATCH':
+
+            // Primero comprobamos que sea ADMIN
             exigirAdmin(autenticar($usersService));
 
-            // Comprobamos que se haya indicado un id
+            // Comprobamos que se haya indicado el id
             if ($id === null) {
                 responder(400, ['error' => 'Falta el id del producto (?id=)']);
             }
 
-            // Comprobamos que el producto exista
-            if (!$productosService->findById($id)) {
+            // Buscamos el producto
+            $producto = $productosService->findById($id);
+
+            // Si no existe, devolvemos 404
+            if (!$producto) {
                 responder(404, ['error' => "No existe el producto con id $id"]);
             }
+
+            // Leemos el JSON
+            $datos = leerJson();
+
+            // Validamos únicamente los campos recibidos
+            $errores = validarPatch($datos);
+
+            if ($errores) {
+                responder(422, [
+                    'error' => 'Datos no válidos',
+                    'detalles' => $errores
+                ]);
+            }
+
+            // Actualizamos solamente los campos enviados
+            if (array_key_exists('marca', $datos)) {
+                $producto->marca = trim($datos['marca']);
+            }
+
+            if (array_key_exists('modelo', $datos)) {
+                $producto->modelo = trim($datos['modelo']);
+            }
+
+            if (array_key_exists('descripcion', $datos)) {
+                $producto->descripcion = trim($datos['descripcion']);
+            }
+
+            if (array_key_exists('precio', $datos)) {
+                $producto->precio = (float) $datos['precio'];
+            }
+
+            if (array_key_exists('stock', $datos)) {
+                $producto->stock = (int) $datos['stock'];
+            }
+
+            if (array_key_exists('categoria_id', $datos)) {
+                $producto->categoriaId = $datos['categoria_id'] ?: null;
+            }
+
+            // Guardamos los cambios
+            $productosService->update($producto);
+
+            // Devolvemos el producto actualizado
+            responder(200, productoToArray($productosService->findById($id)));
+
+            break;
+        
+        case 'DELETE':
+
+            exigirAdmin(autenticar($usersService));
+
+            if ($id === null) {
+                responder(400, ['error' => 'Falta el id del producto (?id=)']);
+            }
+
+            // Buscamos el producto antes de eliminarlo
+            $producto = $productosService->findById($id);
+
+            if (!$producto) {
+                responder(404, ['error' => "No existe el producto con id $id"]);
+            }
+
+            // Guardamos la ruta de la imagen
+            $imagen = $producto->imagen;
 
             // Eliminamos el producto de la base de datos
             $productosService->deleteById($id);
 
-            // Devolvemos 204: operación correcta, sin contenido
+            // Comprobamos si tiene una imagen propia
+            if ($imagen) {
+
+                // Obtenemos solamente el nombre del archivo
+                $nombreImagen = basename(parse_url($imagen, PHP_URL_PATH));
+
+                // Construimos la ruta dentro de public/uploads
+                $rutaImagen = __DIR__ . '/../uploads/' . $nombreImagen;
+
+                // Eliminamos la imagen si existe
+                if (is_file($rutaImagen)) {
+                    unlink($rutaImagen);
+                }
+            }
+
             responder(204);
 
             break;
@@ -375,7 +539,7 @@ try {
         default:
 
             // Indicamos los métodos HTTP permitidos
-            header('Allow: GET, POST, PUT, DELETE');
+            header('Allow: GET, POST, PUT, PATCH, DELETE');
 
             // Devolvemos un error 405 si el método no está permitido
             responder(405, ['error' => "Método $metodo no permitido"]);
